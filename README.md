@@ -15,8 +15,6 @@ Mediciones tomadas en **Previsualización VR** desde el mismo punto de vista ini
 | :--- | :---: | :---: | :--- |
 | **FPS** | 50,14 FPS | 46,31 FPS *(50,63 sin `stat rhi`)* | Medido en simulador OpenXR |
 | **Tiempo de fotograma (Frame)** | 19,95 ms | 21,60 ms *(19,75 ms sin `stat rhi`)* | Estable en torno a 20 ms |
-| **Tiempo de CPU (`Game` / `Draw`)** | *[Anotar valor inicial]* | 20,93 ms (`Game`) / 0,00 ms (`Draw`) | Medido con `stat unit` |
-| **Tiempo de GPU (`GPU Time`)** | *[Anotar valor inicial]* | 19,78 ms | Medido con `stat unit` |
 | **Draw Calls (`Draws`)** | 832,70 (máx. 837) | 941,97 (máx. 946) | Medido con `stat rhi` |
 | **Primitivas renderizadas (`Primitives`)** | 29 733 830 | 3 362 181 | **-88,7 %** de primitivas en escena |
 | **Vértices renderizados (`Vertices`)** | 55 019 452 | 4 071 063 | **-92,6 %** de vértices en escena |
