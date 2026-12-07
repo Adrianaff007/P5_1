@@ -2,6 +2,7 @@
 
 ## Escena utilizada
 * **Asset:** Wabi Sabi Interior
+* **Fab:** https://fab.com/s/b5e539f72442
 * **Motor:** Unreal Engine 5 (OpenXR / Meta XR Simulator)
 
 ## Comparativa de rendimiento (Antes vs. Después)
