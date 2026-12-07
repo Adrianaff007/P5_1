@@ -1,59 +1,59 @@
-# Optimización de Escena en Unreal Engine 5 para Realidad Virtual (Práctica 5)
+# Optimización de escena VR en Unreal Engine 5
 
-## 1. Entorno seleccionado
+## Escena utilizada
+* **Asset:** Wabi Sabi Interior
+* **Motor:** Unreal Engine 5 (OpenXR / Meta XR Simulator)
 
-* **Nombre del entorno:** Wabi Sabi Interior
-* **Motor y plataforma:** Unreal Engine 5 (OpenXR / Meta XR Simulator)
+## Comparativa de rendimiento (Antes vs. Después)
 
----
+Las mediciones se han tomado en **Previsualización VR** desde el mismo punto de vista usando `stat fps`, `stat unit` y `stat rhi`, además de la ventana **Estadísticas** (`Primitive Stats` y `Texture Stats`).
 
-## 2. Tabla comparativa de rendimiento (Antes vs. Después)
-
-Mediciones tomadas en **Previsualización VR** desde el mismo punto de vista inicial utilizando los comandos de consola `stat fps`, `stat unit` y `stat rhi`, junto con la ventana **Estadísticas** (`Primitive Stats` y `Texture Stats`):
-
-| Métrica | Antes (`escena-inicial`) | Después (`main`) | Variación / Notas |
+| Métrica | Antes (`escena-inicial`) | Después (`main`) | Diferencia |
 | :--- | :---: | :---: | :--- |
-| **FPS** | 50,14 FPS | 46,31 FPS *(50,63 sin `stat rhi`)* | Medido en simulador OpenXR |
-| **Tiempo de fotograma (Frame)** | 19,95 ms | 21,60 ms *(19,75 ms sin `stat rhi`)* | Estable en torno a 20 ms |
-| **Draw Calls (`Draws`)** | 832,70 (máx. 837) | 941,97 (máx. 946) | Medido con `stat rhi` |
-| **Primitivas renderizadas (`Primitives`)** | 29 733 830 | 3 362 181 | **-88,7 %** de primitivas en escena |
-| **Vértices renderizados (`Vertices`)** | 55 019 452 | 4 071 063 | **-92,6 %** de vértices en escena |
-| **Triángulos totales (`Sum Tris`)** | 8 101 216 | ~1 000 000 | **-87,6 %** mediante reducción y LODs |
-| **Memoria de texturas (`Texture 2D Memory`)** | 428,31 MB (`543 408 KB` en stats) | 149,44 MB | **-64,9 %** de memoria de vídeo en texturas |
+| **FPS** | 50,14 | 46,31 *(50,63 sin `stat rhi`)* | -3,83 (+0,49 sin overlay) |
+| **Frame time** | 19,95 ms | 21,60 ms *(19,75 ms sin `stat rhi`)* | +1,65 ms (-0,20 ms sin overlay) |
+| **Draw Calls (`Draws`)** | 832,70 | 941,97 | +109,27 |
+| **Primitivas** | 29 733 830 | 3 362 181 | -88,7 % |
+| **Vértices** | 55 019 452 | 4 071 063 | -92,6 % |
+| **Triángulos (`Sum Tris`)** | 8 101 216 | ~1 000 000 | -87,6 % |
+| **Memoria de texturas 2D** | 428,31 MB | 149,44 MB | -64,9 % |
 
----
+## Cambios realizados
 
-## 3. Técnicas de optimización aplicadas
+### Iluminación
+* Se desactivaron **Lumen** y **Virtual Shadow Maps** en los ajustes del proyecto para quitar el cálculo dinámico de luz indirecta y sombras virtuales.
+* Se cambiaron las luces principales a movilidad **Estática** y se añadió un **Lightmass Importance Volume** cubriendo la habitación para hornear la iluminación con Lightmass.
 
-### Paso 1 y 2: Iluminación estática (Bakeo con Lightmass)
-* Se desactivaron **Lumen** y **Virtual Shadow Maps** en los ajustes del proyecto para eliminar el elevado coste de iluminación global y sombras virtuales en tiempo real en VR.
-* Se configuraron las luces principales de la escena (**Directional Light** y luces interiores) en movilidad **Estática / Estacionaria** y se delimitó el área jugable con un **Lightmass Importance Volume** para hornear los rebotes de luz indirecta.
+### Texturas
+* Desde `Texture Stats` se localizaron las texturas a 4K/2K, las que tenían resoluciones que no eran potencia de dos (`3000x3000`, `2880x3960`, `1101x1100`) y las que estaban sin comprimir (`PF B8G8R8A8`).
+* Se limitó el **Maximum Texture Size** a `1024` en paredes y suelos, y a `512` en objetos secundarios y mapas normales. También se revisó que usaran compresión `BC1`/`BC3` o `BC5` según el tipo de mapa y se comprobó el escalado en el modo de vista **Densidad de UV de malla**.
 
-### Paso 3: Optimización de texturas
-* Mediante **Herramientas > Auditar > Estadísticas (`Texture Stats`)** se identificaron las texturas de 4K, 2K y dimensiones no potencia de dos (`3000x3000`, `2880x3960`, `1101x1100`) y aquellas sin compresión (`PF B8G8R8A8`).
-* Se redujo el **Tamaño máximo de textura** (`Maximum Texture Size`) a `1024` en superficies principales y `512` en objetos secundarios y mapas normales, verificando los formatos de compresión (`BC1/BC3`, `BC5` para normales y `Masks`) y comprobando el equilibrio de escalado en el modo de vista **Densidad de UV de malla**.
+### Geometría y Draw Calls
+* Se redujo el porcentaje de triángulos en las mallas más pesadas (plantas, jarrones, lámparas y muebles). En las sillas (`SM_Chair_Dining_02`) hubo que dejar más densidad porque al bajarla demasiado se rompía la rejilla del respaldo y del asiento.
+* Se agruparon objetos repetidos mediante instanciación (*Batch*) y se fusionaron algunos elementos cercanos por zonas, sin juntar toda la sala en un solo actor para no perder el *occlusion culling*.
 
-### Paso 4: Reducción de draw calls y geometría
-* Se redujo el porcentaje de triángulos (`Percent Triangles`) en las mallas estáticas con mayor carga poligonal (plantas, jarrones, lámparas y mobiliario), cuidando mantener suficiente densidad en mallas con geometría fina como la rejilla de las sillas (`SM_Chair_Dining_02`) para evitar deformaciones visuales.
-* Se agruparon elementos repetidos mediante instanciación (*Batch / Instancing*) y fusión selectiva por zonas cercanas sin unir toda la habitación en un único actor para conservar el descarte por oclusión (*occlusion culling*).
+### LODs y Nanite
+* Se desactivó **Nanite** en las mallas estáticas de la escena.
+* Se generaron entre 3 y 4 niveles de detalle (**LODs**) en los muebles y objetos decorativos principales, ajustando su **Screen Size** para evitar saltos visibles al moverse.
 
-### Paso 5: Configuración de LODs y desactivación de Nanite
-* Se deshabilitó **Nanite** en las mallas estáticas del entorno para garantizar compatibilidad y rendimiento estable en VR.
-* Se configuraron múltiples niveles de detalle (**3–4 LODs**) y sus umbrales de **Tamaño de pantalla** (`Screen Size`) en los muebles y elementos decorativos principales.
+## Capturas
 
----
+### Antes (`escena-inicial`)
+![Escena inicial](<img width="1275" height="742" alt="Captura de pantalla 2026-12-06 183239" src="https://github.com/user-attachments/assets/5921ec05-a751-4f70-862a-f819de302919" />
+)
 
-## 4. Comparativa visual (Antes vs. Después)
+### Después (`main`)
+![Escena optimizada](<img width="773" height="450" alt="Captura de pantalla 2026-12-07 232227" src="https://github.com/user-attachments/assets/8e2f62e3-bca5-459c-8d1a-9cc2371d3396" />
+)
 
-### Escena inicial (`escena-inicial`)
-<img width="2559" height="1439" alt="Captura de pantalla 2026-12-07 143318" src="https://github.com/user-attachments/assets/ac14f5e0-cc08-4e36-8b4b-1e191d53d8b5" />
+### Estadísticas finales en VR (`stat unit` y `stat rhi`)
+![Métricas stat unit](<img width="789" height="448" alt="Captura de pantalla 2026-12-07 232241" src="https://github.com/user-attachments/assets/90abee7c-6b94-4aec-ae6e-0c0126e87e04" />
+)
+![Métricas stat rhi](<img width="2559" height="1439" alt="Captura de pantalla 2026-12-07 232301" src="https://github.com/user-attachments/assets/2413f39a-b196-455e-b3f8-528a1a88afde" />
+)
 
+## Notas sobre los resultados
 
-### Escena optimizada (`main`)
-<img width="2559" height="1438" alt="Captura de pantalla 2026-12-07 232545" src="https://github.com/user-attachments/assets/9b778ce2-425d-472c-9d2e-abac533ef6ac" />
+Lo que más ha bajado el peso de la escena ha sido recortar los triángulos de las mallas y bajar la resolución de las texturas: las primitivas en pantalla pasan de casi 30 millones a 3,36 millones y la memoria de texturas 2D baja de 428 MB a 149 MB.
 
-
-### Métricas finales en Previsualización VR (`stat unit` y `stat rhi`)
-![Métricas stat unit](capturas/stat_unit.png)
-![Métricas stat rhi](capturas/stat_rhi.png)
-
+Pasar de Lumen y Virtual Shadow Maps a iluminación estática era necesario para que el tiempo de GPU no se disparase en VR, aunque hace que las sombras en rincones oscuros queden más planas y obliga a volver a compilar la luz cada vez que se mueve algo. Por otro lado, los *draw calls* subieron ligeramente (de 832 a 942) al separar materiales y ajustes de instancias entre algunas mallas, pero el ahorro en vértices y VRAM compensa esa subida y mantiene el frame time alrededor de los 20 ms en el simulador.
